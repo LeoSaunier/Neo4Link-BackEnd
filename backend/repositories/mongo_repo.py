@@ -46,7 +46,7 @@ class MongoRepository:
         password_hash: str
     ):
         """
-        Recherche l'utilisateur dans la base de données via son nom d'utilisateur (Unique) et mot de passe (Unique).
-        Renvoie l'identifiant de l'utilisateur et le mot de passe hash stocké dans la base.
+        Recherche l'utilisateur dans la base de données uniquement via son nom d'utilisateur (Unique).
+        Renvoie l'identifiant de l'utilisateur et le mot de passe hash stocké dans la base, mais pas le reste des informations.
         """
         return await self.users.find_one({"username": username},{"password_hash": 1, "disabled": 1})
