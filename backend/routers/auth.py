@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import os
 import uuid
 import bcrypt
@@ -17,13 +18,22 @@ load_dotenv(env_path)  # Charge les variables d'environnement depuis le fichier 
 
 JWT_SECRET = os.getenv("JWT_SECRET")
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM")
-JWT_EXPIRE_HOURS = os.getenv("JWT_EXPIRE_HOURS")
+JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS"))
 
 # Création du sous-routeur avec préfixe automatique /auth
 router = APIRouter(prefix="/auth", tags=["Authentification"])
 
 def verify_password(password: str, stored_password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode("utf-8"), stored_password_hash.encode("utf-8"))
+
+def create_access_token(secret_key: str, user_id: str, expiration_hours: int) -> str:
+    now = datetime.datetime.now(datetime.timezone.utc)
+    claims = {
+        "sub": user_id,
+        "iat": now,
+        "exp": now + datetime.timedelta(hours=expiration_hours),
+    }
+    return jwt.encode(claims, secret_key, algorithm=JWT_ALGORITHM)
 
 
 @router.post("/register", status_code=201)
@@ -80,16 +90,32 @@ async def login_user(payload: LoginRequest):
             detail="Service temporairement indisponible",
         )
 
-    # Ici on met un faux mot de passe
+    # Si l'identifiant utilisateur n'est pas dans la base et donc que l'on ne trouve pas d'utilisateur :
+    if registered_user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Nom d'utilisateur incorrect.",
+        )
+
+    # Ici on met un faux mot de passe si l'utilisateur n'existe pas pour que la vérification détecte
+    # que la tentative de connexion n'est pas valide
     stored_password_hash = registered_user["password_hash"] if registered_user else "Fake_hash"
+
+    # Ici on compare les deux mots de passes hashés : celui entré et celui stocké
     password_ok = await asyncio.to_thread(verify_password, payload.password, stored_password_hash)
 
     if registered_user is None or not password_ok:
         raise HTTPException(
             status_code=401,
-            detail="Identifiants incorrects.",
+            detail="Mot de passe incorrect.",
         )
 
-    # TODO : Ajouter le JWT et le token type {access_token, token_type, user_id}
-    access_token = "generate the token with jwt now"
-    return {"access_token": access_token, "token_type": "bearer", "user_id" : registered_user["_id"]}
+
+
+    # Ici on créé le token JWT avec le secret du .env, l'identifiant UNIQUE (_id) de l'utilisateur,
+    # ainsi que la date de validité du token.
+    return  {
+        "access_token": create_access_token(JWT_SECRET, registered_user["_id"], JWT_EXPIRE_HOURS),
+        "token_type": "bearer",
+        "user_id": registered_user["_id"],
+    }
