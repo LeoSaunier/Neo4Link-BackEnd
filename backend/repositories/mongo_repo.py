@@ -50,3 +50,7 @@ class MongoRepository:
         Renvoie l'identifiant de l'utilisateur et le mot de passe hash stocké dans la base, mais pas le reste des informations.
         """
         return await self.users.find_one({"username": username},{"password_hash": 1, "disabled": 1})
+
+    async def find_users(self, limit : int = 50):
+        cursor = self.users.find({}, {"password_hash": 0, "_id": 0}).sort("_id", 1).limit(limit)
+        return await cursor.to_list(length=limit)
