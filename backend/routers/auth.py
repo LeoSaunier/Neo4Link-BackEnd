@@ -119,3 +119,17 @@ async def login_user(payload: LoginRequest):
         "token_type": "bearer",
         "user_id": registered_user["_id"],
     }
+
+@router.get("/users", status_code=200)
+async def get_users(limit : int = 50):
+    mongo = MongoRepository(db_state["mongo"])
+
+    # 1. Récupération de l'utilisateur
+    try:
+        return await mongo.find_users(limit=limit)
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
