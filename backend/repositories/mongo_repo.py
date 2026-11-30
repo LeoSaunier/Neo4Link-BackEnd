@@ -54,3 +54,9 @@ class MongoRepository:
     async def find_users(self, limit : int = 50):
         cursor = self.users.find({}, {"password_hash": 0, "_id": 0}).sort("_id", 1).limit(limit)
         return await cursor.to_list(length=limit)
+
+    async def find_user_profile(self, user_id: str):
+        return await self.users.find_one(
+            {"_id": user_id},
+            {"password_hash": 0, "_id": 0},  # profil complet, sauf le hash et l'identifiant
+        )
