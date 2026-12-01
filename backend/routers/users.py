@@ -13,13 +13,12 @@ from schemas import RegisterRequest, LoginRequest
 from repositories.mongo_repo import MongoRepository
 from repositories.neo4j_repo import Neo4jRepository
 
-router = APIRouter(prefix="/users", tags=["Authentification"])
+router = APIRouter(prefix="/users", tags=["Utilisateurs"])
 
 @router.get("", status_code=200)
 async def get_users(limit : int = 50):
     mongo = MongoRepository(db_state["mongo"])
 
-    # 1. Récupération de l'utilisateur
     try:
         return await mongo.find_users(limit=limit)
 
@@ -34,7 +33,6 @@ async def get_user(user_id: str):
     mongo = MongoRepository(db_state["mongo"])
 
     try:
-        print(user_id)
         user = await mongo.find_user_profile(user_id)
     except PyMongoError:
         raise HTTPException(
