@@ -139,7 +139,7 @@ async def lifespan(app: FastAPI):
     ]
     await db["posts"].insert_many(posts)
 
-    # Bien faire attention à sortir les données dans db_state pour les 2 bases
+    # TODO : Bien faire attention à sortir les données dans db_state pour les 2 bases (NEO4J et Mongo)
     db_state["mongo"] = db
     print("Initialisation et peuplement des deux bases terminés ! (Mot de passe démo : password123)")
 
