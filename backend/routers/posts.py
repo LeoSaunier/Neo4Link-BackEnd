@@ -1,0 +1,76 @@
+
+import asyncio
+import datetime
+import os
+import uuid
+from dotenv import load_dotenv
+from fastapi import APIRouter, HTTPException
+from pymongo.errors import DuplicateKeyError, PyMongoError
+
+from databases import db_state, hash_password
+from schemas import RegisterRequest, LoginRequest
+from repositories.mongo_repo import MongoRepository
+
+router = APIRouter(prefix="/posts", tags=["Posts"])
+
+@router.post("", status_code=200)
+async def create_post():
+    # TODO
+    pass
+
+
+@router.get("/{post_id}", status_code=200)
+async def get_post(post_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+
+    try:
+        # Retourne null si pas de post correspondant
+        return await mongo.find_post(post_id)
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+
+@router.delete("/{post_id}", status_code=200)
+async def delete_post(post_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+
+    try:
+        deleted = await mongo.delete_post(post_id)
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Post introuvable")
+
+    return {"message": "Post supprimé avec succès", "post_id": post_id}
+
+
+@router.post("/{post_id}/like/{user_id}", status_code=200)
+async def user_like_post(post_id: str, user_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+
+    try:
+        # TODO : Déterminer si on met la vérification de l'existence du user/post ici ou dans mongo_repo.like_post()
+        user = await mongo.find_user_profile(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        post = await mongo.find_post(post_id)
+        if post is None:
+            raise HTTPException(status_code=404, detail="Post introuvable")
+
+        return await mongo.like_post(post_id, user_id)
+
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
