@@ -60,3 +60,32 @@ class MongoRepository:
             {"_id": user_id},
             {"password_hash": 0, "_id": 0},  # profil complet, sauf le hash et l'identifiant
         )
+
+    async def find_post(self, post_id: str):
+        return await self.posts.find_one(
+            {"_id": post_id}
+        )
+
+    async def delete_post(self, post_id: str):
+        result = await self.posts.delete_one({"_id": post_id})
+        return result.deleted_count > 0
+
+    # Attention /!\ Ici aucune protection
+    async def like_post(self, post_id: str, user_id: str) :
+        # Ajout : ne matche que si l'utilisateur n'a pas encore liké
+        result = await self.posts.update_one(
+            {"_id": post_id, "likes": {"$ne": user_id}},
+            {"$addToSet": {"likes": user_id}},
+        )
+        if result.modified_count:
+            return "liked"
+
+        # Retrait : ne matche que si l'utilisateur a déjà liké
+        result = await self.posts.update_one(
+            {"_id": post_id, "likes": user_id},
+            {"$pull": {"likes": user_id}},
+        )
+        if result.modified_count:
+            return "unliked"
+
+        return None  # aucun post avec cet ID
