@@ -48,3 +48,32 @@ async def get_user(user_id: str):
 
 # Partie MongoDB + Neo4J
 
+@router.post("/{user_id}/follow/{target_user_id}", status_code=200)
+async def follow_user(user_id: str, target_user_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+    neo4j = Neo4jRepository(db_state["neo4j"])
+
+    try:
+        # Vérifier si les deux utilisateurs existent dans MongoDB
+        user = await mongo.find_user_profile(user_id)
+        target_user = await mongo.find_user_profile(target_user_id)
+
+        if user is None or target_user is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        # Créer la relation de suivi dans Neo4J
+        await neo4j.create_follow_relationship(user_id, target_user_id)
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur interne du serveur: {str(e)}",
+        )
+
+    return {"status": f"following", "follower": f"{user_id}", "following": f"{target_user_id}"}
+
