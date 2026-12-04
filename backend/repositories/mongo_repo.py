@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 import uuid
 from pymongo.errors import DuplicateKeyError
+from pymongo import AsyncMongoClient
 
 
 class MongoRepository:
@@ -38,3 +39,52 @@ class MongoRepository:
     async def delete_user(self, user_id: str):
         """Utilisé uniquement pour le rollback si Neo4j échoue lors du register."""
         await self.users.delete_one({"_id": user_id})
+
+    async def find_user_by_username(
+        self,
+        username: str,
+    ):
+        """
+        Recherche l'utilisateur dans la base de données uniquement via son nom d'utilisateur (Unique).
+        Renvoie l'identifiant de l'utilisateur et le mot de passe hash stocké dans la base, mais pas le reste des informations.
+        """
+        return await self.users.find_one({"username": username},{"password_hash": 1, "disabled": 1})
+
+    async def find_users(self, limit : int = 50):
+        cursor = self.users.find({}, {"password_hash": 0, "_id": 0}).sort("_id", 1).limit(limit)
+        return await cursor.to_list(length=limit)
+
+    async def find_user_profile(self, user_id: str):
+        return await self.users.find_one(
+            {"_id": user_id},
+            {"password_hash": 0, "_id": 0},  # profil complet, sauf le hash et l'identifiant
+        )
+
+    async def find_post(self, post_id: str):
+        return await self.posts.find_one(
+            {"_id": post_id}
+        )
+
+    async def delete_post(self, post_id: str):
+        result = await self.posts.delete_one({"_id": post_id})
+        return result.deleted_count > 0
+
+    # Attention /!\ Ici aucune protection
+    async def like_post(self, post_id: str, user_id: str) :
+        # Ajout : ne matche que si l'utilisateur n'a pas encore liké
+        result = await self.posts.update_one(
+            {"_id": post_id, "likes": {"$ne": user_id}},
+            {"$addToSet": {"likes": user_id}},
+        )
+        if result.modified_count:
+            return "liked"
+
+        # Retrait : ne matche que si l'utilisateur a déjà liké
+        result = await self.posts.update_one(
+            {"_id": post_id, "likes": user_id},
+            {"$pull": {"likes": user_id}},
+        )
+        if result.modified_count:
+            return "unliked"
+
+        return None  # aucun post avec cet ID
