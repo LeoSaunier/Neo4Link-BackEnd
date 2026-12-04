@@ -23,6 +23,8 @@ JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS"))
 # Création du sous-routeur avec préfixe automatique /auth
 router = APIRouter(prefix="/auth", tags=["Authentification"])
 
+print(jwt.__version__)
+
 def verify_password(password: str, stored_password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode("utf-8"), stored_password_hash.encode("utf-8"))
 
@@ -94,7 +96,7 @@ async def login_user(payload: LoginRequest):
     if registered_user is None:
         raise HTTPException(
             status_code=401,
-            detail="Nom d'utilisateur incorrect.",
+            detail="Nom d'utilisateur ou mot de passe incorrect.",
         )
 
     # Ici on met un faux mot de passe si l'utilisateur n'existe pas pour que la vérification détecte
@@ -107,7 +109,7 @@ async def login_user(payload: LoginRequest):
     if registered_user is None or not password_ok:
         raise HTTPException(
             status_code=401,
-            detail="Mot de passe incorrect.",
+            detail="Nom d'utilisateur ou mot de passe incorrect.",
         )
 
 
