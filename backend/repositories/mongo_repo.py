@@ -40,10 +40,9 @@ class MongoRepository:
         """Utilisé uniquement pour le rollback si Neo4j échoue lors du register."""
         await self.users.delete_one({"_id": user_id})
 
-    async def find_user_hashed_password(
+    async def find_user_by_username(
         self,
         username: str,
-        password_hash: str
     ):
         """
         Recherche l'utilisateur dans la base de données uniquement via son nom d'utilisateur (Unique).

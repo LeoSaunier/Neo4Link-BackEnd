@@ -23,10 +23,13 @@ JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS"))
 # Création du sous-routeur avec préfixe automatique /auth
 router = APIRouter(prefix="/auth", tags=["Authentification"])
 
-def verify_password(password: str, stored_password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode("utf-8"), stored_password_hash.encode("utf-8"))
+def verify_password(password: str, stored_hash: str):
+    try:
+        return bcrypt.checkpw(password.encode(), stored_hash.encode())
+    except ValueError:
+        return False
 
-def create_access_token(secret_key: str, user_id: str, expiration_hours: int) -> str:
+def create_access_token(secret_key: str, user_id: str, expiration_hours: int):
     now = datetime.datetime.now(datetime.timezone.utc)
     claims = {
         "sub": user_id,
@@ -72,50 +75,24 @@ async def register_user(payload: RegisterRequest):
 
     return user_doc
 
-@router.post("/login", status_code=200)
+DUMMY_HASH = bcrypt.hashpw(b"dummy", bcrypt.gensalt()).decode()
+
+@router.post("/login")
 async def login_user(payload: LoginRequest):
     mongo = MongoRepository(db_state["mongo"])
-
-    hashed_pwd = hash_password(payload.password)
-
-    # 1. Récupération de l'utilisateur
     try:
-        registered_user = await mongo.find_user_hashed_password(username=payload.username,
-            password_hash=hashed_pwd,
-        )
-
+        user = await mongo.find_user_by_username(payload.username)
     except PyMongoError:
-        raise HTTPException(
-            status_code=503,
-            detail="Service temporairement indisponible",
-        )
+        raise HTTPException(503, "Service temporairement indisponible")
 
-    # Si l'identifiant utilisateur n'est pas dans la base et donc que l'on ne trouve pas d'utilisateur :
-    if registered_user is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Nom d'utilisateur ou mot de passe incorrect.",
-        )
+    stored_hash = user["password_hash"] if user else DUMMY_HASH
+    password_ok = await asyncio.to_thread(verify_password, payload.password, stored_hash)
 
-    # Ici on met un faux mot de passe si l'utilisateur n'existe pas pour que la vérification détecte
-    # que la tentative de connexion n'est pas valide
-    stored_password_hash = registered_user["password_hash"] if registered_user else "Fake_hash"
+    if user is None or not password_ok:
+        raise HTTPException(401, "Nom d'utilisateur ou mot de passe incorrect.")
 
-    # Ici on compare les deux mots de passes hashés : celui entré et celui stocké
-    password_ok = await asyncio.to_thread(verify_password, payload.password, stored_password_hash)
-
-    if registered_user is None or not password_ok:
-        raise HTTPException(
-            status_code=401,
-            detail="Nom d'utilisateur ou mot de passe incorrect.",
-        )
-
-
-
-    # Ici on créé le token JWT avec le secret du .env, l'identifiant UNIQUE (_id) de l'utilisateur,
-    # ainsi que la date de validité du token.
-    return  {
-        "access_token": create_access_token(JWT_SECRET, registered_user["_id"], JWT_EXPIRE_HOURS),
+    return {
+        "access_token": create_access_token(JWT_SECRET, user["_id"], JWT_EXPIRE_HOURS),
         "token_type": "bearer",
-        "user_id": registered_user["_id"],
+        "user_id": user["_id"],
     }
