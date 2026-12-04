@@ -25,14 +25,17 @@ async def get_post(post_id: str):
     mongo = MongoRepository(db_state["mongo"])
 
     try:
-        # Retourne null si pas de post correspondant
-        return await mongo.find_post(post_id)
+        post = await mongo.find_post(post_id)
+        if post is None:
+            raise HTTPException(status_code=404, detail="Post introuvable")
+
 
     except PyMongoError:
         raise HTTPException(
             status_code=503,
             detail="Service temporairement indisponible",
         )
+    return post
 
 @router.delete("/{post_id}", status_code=200)
 async def delete_post(post_id: str):
