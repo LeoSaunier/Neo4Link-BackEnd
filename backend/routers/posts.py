@@ -8,8 +8,9 @@ from fastapi import APIRouter, HTTPException
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from databases import db_state, hash_password
-from schemas import RegisterRequest, LoginRequest
+from schemas import CommentCreate
 from repositories.mongo_repo import MongoRepository
+
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
@@ -74,3 +75,8 @@ async def user_like_post(post_id: str, user_id: str):
             status_code=503,
             detail="Service temporairement indisponible",
         )
+
+@router.post("/{post_id}/comments", status_code=201)
+async def add_comment(post_id: str, body: CommentCreate):
+    # TODO
+    pass
