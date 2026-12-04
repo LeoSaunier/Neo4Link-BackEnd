@@ -105,3 +105,30 @@ async def unfollow_user(user_id: str, target_user_id: str):
         )
 
     return {"status": f"unfollowed", "follower": f"{user_id}", "unfollowed": f"{target_user_id}"}
+
+@router.get("/{user_id}/followers", status_code=200)
+async def get_followers(user_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+    neo4j = Neo4jRepository(db_state["neo4j"])
+
+    try:
+        # Vérifier si l'utilisateur existe dans MongoDB
+        user = await mongo.find_user_profile(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        # Récupérer les followers depuis Neo4J
+        followers = await neo4j.get_followers(user_id)
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur interne du serveur: {str(e)}",
+        )
+
+    return {"user_id": user_id, "followers": followers}
