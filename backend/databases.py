@@ -141,6 +141,7 @@ async def lifespan(app: FastAPI):
 
     # TODO : Bien faire attention à sortir les données dans db_state pour les 2 bases (NEO4J et Mongo)
     db_state["mongo"] = db
+    db_state["neo4j"] = neo4j_driver
     print("Initialisation et peuplement des deux bases terminés ! (Mot de passe démo : password123)")
 
     yield
