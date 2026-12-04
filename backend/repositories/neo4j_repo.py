@@ -80,3 +80,15 @@ class Neo4jRepository:
         async with self.driver.session() as session:
             result = await session.run(query, user_id=user_id)
             return [record async for record in result]
+        
+    async def get_suggested_users(self, user_id: str):
+        """Récupère une liste d'utilisateurs suggérés à suivre pour un utilisateur donné dans Neo4j."""
+        query = """
+        MATCH (user:User {id: $user_id})-[:FOLLOWS]->(following:User)-[:FOLLOWS]->(suggested:User)
+        WHERE NOT (user)-[:FOLLOWS]->(suggested) AND user.id <> suggested.id
+        RETURN DISTINCT suggested.id AS suggested_id, suggested.username AS suggested_username
+        LIMIT 5
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            return [record async for record in result]

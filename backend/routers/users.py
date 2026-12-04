@@ -146,6 +146,7 @@ async def get_following(user_id: str):
 
         # Récupérer les utilisateurs suivis depuis Neo4J
         following = await neo4j.get_following(user_id)
+        print(f"Following for user {user_id}: {following}")
 
     except PyMongoError:
         raise HTTPException(
@@ -159,3 +160,31 @@ async def get_following(user_id: str):
         )
 
     return {"user_id": user_id, "following": following}
+
+@router.get("/{user_id}/suggestions", status_code=200)
+async def get_suggested_users(user_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+    neo4j = Neo4jRepository(db_state["neo4j"])
+
+    try:
+        # Vérifier si l'utilisateur existe dans MongoDB
+        user = await mongo.find_user_profile(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        # Récupérer les suggestions d'utilisateurs depuis Neo4J (max 5)
+        suggestions = await neo4j.get_suggested_users(user_id)
+        print(f"Suggestions pour l'utilisateur {user_id}: {suggestions}")
+
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur interne du serveur: {str(e)}",
+        )
+
+    return {"user_id": user_id, "suggestions": suggestions}
