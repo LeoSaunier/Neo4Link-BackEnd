@@ -70,3 +70,13 @@ class Neo4jRepository:
         async with self.driver.session() as session:
             result = await session.run(query, user_id=user_id)
             return [record async for record in result]
+        
+    async def get_following(self, user_id: str):
+        """Récupère la liste des utilisateurs suivis par un utilisateur dans Neo4j."""
+        query = """
+        MATCH (user:User {id: $user_id})-[:FOLLOWS]->(following:User)
+        RETURN following.id AS following_id, following.username AS following_username
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            return [record async for record in result]
