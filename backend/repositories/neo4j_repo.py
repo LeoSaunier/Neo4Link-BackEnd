@@ -48,3 +48,15 @@ class Neo4jRepository:
             record = await result.single()
             return record["exists"] if record else False
         
+    async def delete_follow_relationship(self, user_id: str, target_user_id: str):
+        if not await self.user_follow_exists(user_id, target_user_id):
+            return  # La relation n'existe pas, ne rien faire
+        """Supprime une relation de suivi entre deux utilisateurs dans Neo4j."""
+        query = """
+        MATCH (u1:User {id: $user_id})-[r:FOLLOWS]->(u2:User {id: $target_user_id})
+        DELETE r
+        RETURN u1.id AS follower_id, u2.id AS followed_id
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id, target_user_id=target_user_id)
+            return await result.single()
