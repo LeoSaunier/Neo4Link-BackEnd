@@ -15,6 +15,7 @@ from repositories.neo4j_repo import Neo4jRepository
 
 router = APIRouter(prefix="/users", tags=["Utilisateurs"])
 
+# Partie MongoDB
 @router.get("", status_code=200)
 async def get_users(limit : int = 50):
     mongo = MongoRepository(db_state["mongo"])
@@ -44,3 +45,6 @@ async def get_user(user_id: str):
         raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
     return user
+
+# Partie MongoDB + Neo4J
+
