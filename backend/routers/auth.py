@@ -23,8 +23,6 @@ JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS"))
 # Création du sous-routeur avec préfixe automatique /auth
 router = APIRouter(prefix="/auth", tags=["Authentification"])
 
-print(jwt.__version__)
-
 def verify_password(password: str, stored_password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode("utf-8"), stored_password_hash.encode("utf-8"))
 
