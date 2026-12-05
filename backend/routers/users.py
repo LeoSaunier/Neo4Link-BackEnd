@@ -63,6 +63,8 @@ async def follow_user(user_id: str, target_user_id: str):
 
         # Créer la relation de suivi dans Neo4J
         await neo4j.create_follow_relationship(user_id, target_user_id)
+        await mongo.follower_count_modification(target_user_id, 1)
+        await mongo.following_count_modification(user_id, 1)
 
     except PyMongoError:
         raise HTTPException(
@@ -92,6 +94,8 @@ async def unfollow_user(user_id: str, target_user_id: str):
 
         # Supprimer la relation de suivi dans Neo4J
         await neo4j.delete_follow_relationship(user_id, target_user_id)
+        await mongo.follower_count_modification(target_user_id, -1)
+        await mongo.following_count_modification(user_id, -1)
 
     except PyMongoError:
         raise HTTPException(
