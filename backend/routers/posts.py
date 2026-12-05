@@ -1,23 +1,50 @@
 
 import asyncio
-import datetime
 import os
 import uuid
-from dotenv import load_dotenv
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from databases import db_state, hash_password
-from schemas import CommentCreate
+from schemas import CommentCreate, PostCreate
 from repositories.mongo_repo import MongoRepository
 
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
 @router.post("", status_code=200)
-async def create_post():
-    # TODO
-    pass
+async def create_post(payload: PostCreate):
+    mongo = MongoRepository(db_state["mongo"])
+
+    # 1. Récupérer les informations de l'utilisateur
+    author = await mongo.find_user_profile(payload.author_id)
+    if author is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Auteur '{payload.author_id}' introuvable",
+        )
+
+    # 2. Construire le document à renvoyer
+    post = {
+        "_id": f"p_{uuid.uuid4().hex[:8]}",
+        "author_id": payload.author_id,
+        "author_snapshot": {
+            "username": author.get("username"),
+            "full_name": author.get("full_name"),
+        },
+        "content": payload.text,
+        "tags": payload.tags,
+        "likes": [],
+        "comments": [],
+        "created_at": datetime.now(timezone.utc),
+    }
+
+    # 3. Insertion dans MongoDB
+    await mongo.create_post(post)
+
+    return post
 
 
 @router.get("/{post_id}", status_code=200)
