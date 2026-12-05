@@ -92,3 +92,10 @@ class MongoRepository:
     async def create_post(self, post: dict):
         result = await self.posts.insert_one(post)
         return result.inserted_id
+
+    async def add_comment(self, post_id, comment):
+        result = await self.posts.update_one(
+            {"_id": post_id},
+            {"$addToSet": {"comments": comment}},
+        )
+        return result.modified_count

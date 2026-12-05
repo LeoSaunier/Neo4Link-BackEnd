@@ -108,5 +108,30 @@ async def user_like_post(post_id: str, user_id: str):
 
 @router.post("/{post_id}/comments", status_code=201)
 async def add_comment(post_id: str, body: CommentCreate):
-    # TODO
-    pass
+    mongo = MongoRepository(db_state["mongo"])
+
+    # 1. Vérifier que l'auteur du commentaire existe
+    user = await mongo.find_user_profile(body.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Utilisateur '{body.user_id}' introuvable",
+        )
+
+    # 2. Construire le commentaire
+    comment = {
+        "comment_id": f"c_{uuid.uuid4().hex[:8]}",
+        "user_id": body.user_id,
+        "text": body.text,
+        # TODO : Ajouter un created_at ?
+    }
+
+    # 3. $addToSet dans le tableau comments du post
+    added = await mongo.add_comment(post_id, comment)
+    if not added:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Post '{post_id}' introuvable",
+        )
+
+    return comment
