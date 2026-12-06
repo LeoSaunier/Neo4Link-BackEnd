@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from databases import lifespan
 from routers import auth, users, posts
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(
     title="Neo4Link Polyglot API",
@@ -11,6 +12,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 # Configuration CORS
 allowed_origins = os.getenv(
     "CORS_ORIGINS",
