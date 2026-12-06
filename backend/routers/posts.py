@@ -26,15 +26,23 @@ async def create_post(payload: PostCreate):
             detail=f"Auteur '{payload.author_id}' introuvable",
         )
 
-    # 2. Construire le document à renvoyer
+    # 2. Construire le contenu à insérer / le document à renvoyer
     post = {
         "_id": f"p_{uuid.uuid4().hex[:8]}",
         "author_id": payload.author_id,
         "author_snapshot": {
             "username": author.get("username"),
-            "full_name": author.get("full_name"),
+            "full_name": author.get("profile").get("full_name"),
         },
         "content": payload.text,
+        "media": [
+            {
+                "url": "/uploads/c4d5e6f7.png",
+                "type": "image",
+                "mime_type": "image/png",
+                "filename": "architecture.png"
+            }
+        ],
         "tags": payload.tags,
         "likes": [],
         "comments": [],
