@@ -51,19 +51,21 @@ class MongoRepository:
         return await self.users.find_one({"username": username},{"password_hash": 1, "disabled": 1})
 
     async def find_users(self, limit : int = 50):
-        cursor = self.users.find({}, {"password_hash": 0, "_id": 0}).sort("_id", 1).limit(limit)
+        cursor = self.users.find({}, {"password_hash": 0}).sort("_id", 1).limit(limit)
         return await cursor.to_list(length=limit)
 
     async def find_user_profile(self, user_id: str):
         return await self.users.find_one(
             {"_id": user_id},
-            {"password_hash": 0, "_id": 0},  # profil complet, sauf le hash et l'identifiant
+            {"password_hash": 0},  # profil complet, sauf le hash
         )
 
     async def find_post(self, post_id: str):
-        return await self.posts.find_one(
-            {"_id": post_id}
-        )
+        post = await self.posts.find_one({"_id": post_id})
+        if post is None:
+            return None
+        post["likes_count"] = len(post.get("likes", []))
+        return post
 
     async def delete_post(self, post_id: str):
         result = await self.posts.delete_one({"_id": post_id})
@@ -88,6 +90,18 @@ class MongoRepository:
             return "unliked"
 
         return None  # aucun post avec cet ID
+
+    async def create_post(self, post: dict):
+        result = await self.posts.insert_one(post)
+        return result.inserted_id
+
+    async def add_comment(self, post_id, comment):
+        result = await self.posts.update_one(
+            {"_id": post_id},
+            {"$addToSet": {"comments": comment}},
+        )
+        return result.modified_count
+      
     
     async def follower_count_modification(self, user_id: str, increment: int):
         """
