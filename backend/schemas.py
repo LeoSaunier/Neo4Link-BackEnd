@@ -1,3 +1,4 @@
+from fastapi import Form, UploadFile, File
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -12,13 +13,6 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
-
-
-class PostCreate(BaseModel):
-    author_id: str
-    text: str
-    tags: list[str] = []
-
 
 class CommentCreate(BaseModel):
     user_id: str
