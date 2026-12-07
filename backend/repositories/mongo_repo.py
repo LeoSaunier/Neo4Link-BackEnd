@@ -101,3 +101,24 @@ class MongoRepository:
             {"$addToSet": {"comments": comment}},
         )
         return result.modified_count
+      
+    
+    async def follower_count_modification(self, user_id: str, increment: int):
+        """
+        Incrémente ou décrémente le compteur de followers d'un utilisateur.
+        L'incrément peut être positif (pour un nouveau follower) ou négatif (pour un unfollow).
+        """
+        await self.users.update_one(
+            {"_id": user_id},
+            {"$inc": {"stats.followers_count": increment}}
+        )
+    
+    async def following_count_modification(self, user_id: str, increment: int):
+        """
+        Incrémente ou décrémente le compteur de following d'un utilisateur.
+        L'incrément peut être positif (pour un nouveau following) ou négatif (pour un unfollow).
+        """
+        await self.users.update_one(
+            {"_id": user_id},
+            {"$inc": {"stats.following_count": increment}}
+        )
