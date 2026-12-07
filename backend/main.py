@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from databases import lifespan
-from routers import auth, users, posts
+from routers import auth, users, posts, graph
 
 app = FastAPI(
     title="Neo4Link Polyglot API",
@@ -29,6 +29,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(posts.router)
+app.include_router(graph.router)
 
 
 @app.get("/", tags=["Santé"])

@@ -2,6 +2,32 @@ class Neo4jRepository:
     def __init__(self, driver):
         self.driver = driver
 
+    async def get_visual_graph(self, limit: int):
+        """Récupère les nœuds et relations du graphe pour le rendu frontend. profondeur de 3"""
+        nodes_query = """
+        MATCH (n)
+        RETURN n.id AS id, n.username AS username
+        ORDER BY id
+        LIMIT $limit
+        """
+        links_query = """
+        MATCH path = (source)-[*1..3]->(target)
+        WHERE source.id IN $node_ids AND target.id IN $node_ids
+        UNWIND relationships(path) AS relationship
+        RETURN DISTINCT startNode(relationship).id AS source,
+                endNode(relationship).id AS target
+        LIMIT 5000
+        """
+        async with self.driver.session() as session:
+            nodes_result = await session.run(nodes_query, limit=limit)
+            nodes = [dict(record) async for record in nodes_result]
+
+            node_ids = [node["id"] for node in nodes]
+            links_result = await session.run(links_query, node_ids=node_ids)
+            links = [dict(record) async for record in links_result]
+
+        return {"nodes": nodes, "links": links}
+
     async def create_user_node(self, user_id: str, username: str):
         """Crée le nœud pivot :User dans Neo4j lors de l'inscription."""
         query = """
@@ -23,3 +49,72 @@ class Neo4jRepository:
             result = await session.run(query, user_id=user_id)
             record = await result.single()
             return record["exists"] if record else False
+        
+    async def create_follow_relationship(self, user_id: str, target_user_id: str):
+        if await self.user_follow_exists(user_id, target_user_id):
+            return  # La relation existe déjà, ne rien faire
+        """Crée une relation de suivi entre deux utilisateurs dans Neo4j."""
+        query = """
+        MATCH (u1:User {id: $user_id}), (u2:User {id: $target_user_id})
+        MERGE (u1)-[:FOLLOWS]->(u2)
+        RETURN u1.id AS follower_id, u2.id AS followed_id
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id, target_user_id=target_user_id)
+            return await result.single()
+        
+    async def user_follow_exists(self, user_id: str, target_user_id: str) -> bool:
+        """Vérifie si une relation de suivi existe déjà entre deux utilisateurs."""
+        query = """
+        MATCH (u1:User {id: $user_id})-[r:FOLLOWS]->(u2:User {id: $target_user_id})
+        RETURN count(r) > 0 AS exists
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id, target_user_id=target_user_id)
+            record = await result.single()
+            return record["exists"] if record else False
+        
+    async def delete_follow_relationship(self, user_id: str, target_user_id: str):
+        if not await self.user_follow_exists(user_id, target_user_id):
+            return  # La relation n'existe pas, ne rien faire
+        """Supprime une relation de suivi entre deux utilisateurs dans Neo4j."""
+        query = """
+        MATCH (u1:User {id: $user_id})-[r:FOLLOWS]->(u2:User {id: $target_user_id})
+        DELETE r
+        RETURN u1.id AS follower_id, u2.id AS followed_id
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id, target_user_id=target_user_id)
+            return await result.single()
+        
+    async def get_followers(self, user_id: str):
+        """Récupère la liste des followers d'un utilisateur dans Neo4j."""
+        query = """
+        MATCH (follower:User)-[:FOLLOWS]->(user:User {id: $user_id})
+        RETURN follower.id AS follower_id, follower.username AS follower_username
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            return [record async for record in result]
+        
+    async def get_following(self, user_id: str):
+        """Récupère la liste des utilisateurs suivis par un utilisateur dans Neo4j."""
+        query = """
+        MATCH (user:User {id: $user_id})-[:FOLLOWS]->(following:User)
+        RETURN following.id AS following_id, following.username AS following_username
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            return [record async for record in result]
+        
+    async def get_suggested_users(self, user_id: str):
+        """Récupère une liste d'utilisateurs suggérés à suivre pour un utilisateur donné dans Neo4j."""
+        query = """
+        MATCH (user:User {id: $user_id})-[:FOLLOWS]->(following:User)-[:FOLLOWS]->(suggested:User)
+        WHERE NOT (user)-[:FOLLOWS]->(suggested) AND user.id <> suggested.id
+        RETURN DISTINCT suggested.id AS suggested_id, suggested.username AS suggested_username
+        LIMIT 5
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            return [record async for record in result]
