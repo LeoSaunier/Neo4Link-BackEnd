@@ -2,6 +2,32 @@ class Neo4jRepository:
     def __init__(self, driver):
         self.driver = driver
 
+    async def get_visual_graph(self, limit: int):
+        """Récupère les nœuds et relations du graphe pour le rendu frontend. profondeur de 3"""
+        nodes_query = """
+        MATCH (n)
+        RETURN n.id AS id, n.username AS username
+        ORDER BY id
+        LIMIT $limit
+        """
+        links_query = """
+        MATCH path = (source)-[*1..3]->(target)
+        WHERE source.id IN $node_ids AND target.id IN $node_ids
+        UNWIND relationships(path) AS relationship
+        RETURN DISTINCT startNode(relationship).id AS source,
+                endNode(relationship).id AS target
+        LIMIT 5000
+        """
+        async with self.driver.session() as session:
+            nodes_result = await session.run(nodes_query, limit=limit)
+            nodes = [dict(record) async for record in nodes_result]
+
+            node_ids = [node["id"] for node in nodes]
+            links_result = await session.run(links_query, node_ids=node_ids)
+            links = [dict(record) async for record in links_result]
+
+        return {"nodes": nodes, "links": links}
+
     async def create_user_node(self, user_id: str, username: str):
         """Crée le nœud pivot :User dans Neo4j lors de l'inscription."""
         query = """
