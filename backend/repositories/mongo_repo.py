@@ -61,9 +61,11 @@ class MongoRepository:
         )
 
     async def find_post(self, post_id: str):
-        return await self.posts.find_one(
-            {"_id": post_id}
-        )
+        post = await self.posts.find_one({"_id": post_id})
+        if post is None:
+            return None
+        post["likes_count"] = len(post.get("likes", []))
+        return post
 
     async def delete_post(self, post_id: str):
         result = await self.posts.delete_one({"_id": post_id})
