@@ -185,7 +185,7 @@ async def add_comment(post_id: str, body: CommentCreate):
         "comment_id": f"c_{uuid.uuid4().hex[:8]}",
         "user_id": body.user_id,
         "text": body.text,
-        # TODO : Ajouter un created_at ?
+        "created_at": datetime.now(timezone.utc),
     }
 
     # 3. $addToSet dans le tableau comments du post

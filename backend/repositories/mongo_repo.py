@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 import uuid
 from pymongo.errors import DuplicateKeyError
 from pymongo import AsyncMongoClient
@@ -68,14 +69,25 @@ class MongoRepository:
             {"_id": {"$in": user_ids}},
             {"password_hash": 0},
         )
-        return await cursor.to_list(length=len(user_ids))
+        users = await cursor.to_list(length=len(user_ids))
+        users_by_id = {user["_id"]: user for user in users}
+        return [users_by_id[user_id] for user_id in user_ids if user_id in users_by_id]
 
-    async def find_feed_posts(self, author_ids: list[str], limit: int = 50):
+    async def find_feed_posts(
+        self,
+        author_ids: list[str],
+        limit: int = 50,
+        tag: str | None = None,
+    ):
         if not author_ids:
             return []
 
+        query = {"author_id": {"$in": author_ids}}
+        if tag:
+            query["tags"] = {"$regex": f"^{re.escape(tag)}$", "$options": "i"}
+
         cursor = (
-            self.posts.find({"author_id": {"$in": author_ids}})
+            self.posts.find(query)
             .sort("created_at", -1)
             .limit(limit)
         )
@@ -122,7 +134,7 @@ class MongoRepository:
     async def add_comment(self, post_id, comment):
         result = await self.posts.update_one(
             {"_id": post_id},
-            {"$addToSet": {"comments": comment}},
+            {"$push": {"comments": comment}},
         )
         return result.modified_count
       

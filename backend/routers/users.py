@@ -5,7 +5,7 @@ import uuid
 import bcrypt
 import jwt
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from databases import db_state, hash_password
@@ -48,24 +48,26 @@ async def get_user(user_id: str):
 
 # Partie MongoDB + Neo4J
 
-@router.post("/{user_id}/follow/{target_user_id}", status_code=200)
-async def follow_user(user_id: str, target_user_id: str):
+@router.post("/{user_id}/follow/{target_id}", status_code=200)
+async def follow_user(user_id: str, target_id: str):
     mongo = MongoRepository(db_state["mongo"])
     neo4j = Neo4jRepository(db_state["neo4j"])
 
     try:
         # Vérifier si les deux utilisateurs existent dans MongoDB
         user = await mongo.find_user_profile(user_id)
-        target_user = await mongo.find_user_profile(target_user_id)
+        target_user = await mongo.find_user_profile(target_id)
 
         if user is None or target_user is None:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Créer la relation de suivi dans Neo4J
-        await neo4j.create_follow_relationship(user_id, target_user_id)
-        await mongo.follower_count_modification(target_user_id, 1)
+        await neo4j.create_follow_relationship(user_id, target_id)
+        await mongo.follower_count_modification(target_id, 1)
         await mongo.following_count_modification(user_id, 1)
 
+    except HTTPException:
+        raise
     except PyMongoError:
         raise HTTPException(
             status_code=503,
@@ -77,26 +79,28 @@ async def follow_user(user_id: str, target_user_id: str):
             detail=f"Erreur interne du serveur: {str(e)}",
         )
 
-    return {"status": f"following", "follower": f"{user_id}", "following": f"{target_user_id}"}
+    return {"status": "following", "follower": user_id, "target": target_id}
 
-@router.delete("/{user_id}/follow/{target_user_id}", status_code=200)
-async def unfollow_user(user_id: str, target_user_id: str):
+@router.delete("/{user_id}/follow/{target_id}", status_code=200)
+async def unfollow_user(user_id: str, target_id: str):
     mongo = MongoRepository(db_state["mongo"])
     neo4j = Neo4jRepository(db_state["neo4j"])
 
     try:
         # Vérifier si les deux utilisateurs existent dans MongoDB
         user = await mongo.find_user_profile(user_id)
-        target_user = await mongo.find_user_profile(target_user_id)
+        target_user = await mongo.find_user_profile(target_id)
 
         if user is None or target_user is None:
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Supprimer la relation de suivi dans Neo4J
-        await neo4j.delete_follow_relationship(user_id, target_user_id)
-        await mongo.follower_count_modification(target_user_id, -1)
+        await neo4j.delete_follow_relationship(user_id, target_id)
+        await mongo.follower_count_modification(target_id, -1)
         await mongo.following_count_modification(user_id, -1)
 
+    except HTTPException:
+        raise
     except PyMongoError:
         raise HTTPException(
             status_code=503,
@@ -108,7 +112,7 @@ async def unfollow_user(user_id: str, target_user_id: str):
             detail=f"Erreur interne du serveur: {str(e)}",
         )
 
-    return {"status": f"unfollowed", "follower": f"{user_id}", "unfollowed": f"{target_user_id}"}
+    return {"status": "unfollowed", "follower": user_id, "target": target_id}
 
 @router.get("/{user_id}/followers", status_code=200)
 async def get_followers(user_id: str):
@@ -122,8 +126,12 @@ async def get_followers(user_id: str):
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Récupérer les followers depuis Neo4J
-        followers = await neo4j.get_followers(user_id)
+        follower_records = await neo4j.get_followers(user_id)
+        follower_ids = [record["follower_id"] for record in follower_records]
+        followers = await mongo.find_users_by_ids(follower_ids)
 
+    except HTTPException:
+        raise
     except PyMongoError:
         raise HTTPException(
             status_code=503,
@@ -149,9 +157,13 @@ async def get_following(user_id: str):
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Récupérer les utilisateurs suivis depuis Neo4J
-        following = await neo4j.get_following(user_id)
+        following_records = await neo4j.get_following(user_id)
+        following_ids = [record["following_id"] for record in following_records]
+        following = await mongo.find_users_by_ids(following_ids)
         print(f"Following for user {user_id}: {following}")
 
+    except HTTPException:
+        raise
     except PyMongoError:
         raise HTTPException(
             status_code=503,
@@ -177,9 +189,13 @@ async def get_suggested_users(user_id: str):
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Récupérer les suggestions d'utilisateurs depuis Neo4J (max 5)
-        suggestions = await neo4j.get_suggested_users(user_id)
+        suggestion_records = await neo4j.get_suggested_users(user_id)
+        suggestion_ids = [record["suggested_id"] for record in suggestion_records]
+        suggestions = await mongo.find_users_by_ids(suggestion_ids)
         print(f"Suggestions pour l'utilisateur {user_id}: {suggestions}")
 
+    except HTTPException:
+        raise
     except PyMongoError:
         raise HTTPException(
             status_code=503,
@@ -195,7 +211,11 @@ async def get_suggested_users(user_id: str):
 
 
 @router.get("/{user_id}/feed", status_code=200)
-async def get_user_feed(user_id: str):
+async def get_user_feed(
+    user_id: str,
+    limit: int = Query(default=50, ge=1),
+    tag: str | None = None,
+):
     mongo = MongoRepository(db_state["mongo"])
     neo4j = Neo4jRepository(db_state["neo4j"])
 
@@ -208,7 +228,12 @@ async def get_user_feed(user_id: str):
         following_ids = graph["following_ids"]
         suggested_ids = graph["suggested_ids"]
 
-        feed = await mongo.find_feed_posts(following_ids)
+        tag_filter = tag.strip().lstrip("#").strip() if tag else None
+        feed = await mongo.find_feed_posts(
+            following_ids,
+            limit=limit,
+            tag=tag_filter or None,
+        )
         friend_suggestions = await mongo.find_users_by_ids(suggested_ids)
 
     except HTTPException:

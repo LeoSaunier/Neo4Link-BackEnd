@@ -2,24 +2,26 @@ class Neo4jRepository:
     def __init__(self, driver):
         self.driver = driver
 
-    async def get_visual_graph(self, limit: int):
-        """Récupère les nœuds et relations du graphe pour le rendu frontend. profondeur de 3"""
+    async def get_visual_graph(self, limit: int | None = None):
+        """Récupère les nœuds et relations du graphe pour le rendu frontend."""
         nodes_query = """
         MATCH (n)
         RETURN n.id AS id, n.username AS username
         ORDER BY id
-        LIMIT $limit
         """
+        if limit is not None:
+            nodes_query += "\nLIMIT $limit"
         links_query = """
-        MATCH path = (source)-[*1..3]->(target)
+        MATCH (source)-[relationship]->(target)
         WHERE source.id IN $node_ids AND target.id IN $node_ids
-        UNWIND relationships(path) AS relationship
         RETURN DISTINCT startNode(relationship).id AS source,
-                endNode(relationship).id AS target
-        LIMIT 5000
+                        endNode(relationship).id AS target
         """
         async with self.driver.session() as session:
-            nodes_result = await session.run(nodes_query, limit=limit)
+            if limit is None:
+                nodes_result = await session.run(nodes_query)
+            else:
+                nodes_result = await session.run(nodes_query, limit=limit)
             nodes = [dict(record) async for record in nodes_result]
 
             node_ids = [node["id"] for node in nodes]
