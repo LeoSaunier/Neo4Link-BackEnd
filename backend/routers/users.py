@@ -254,3 +254,19 @@ async def get_user_feed(
         "feed": feed,
         "friend_suggestions": friend_suggestions,
     }
+
+
+@router.get("/{user_id}/posts", status_code=200)
+async def get_user_posts(user_id: str, limit: int = Query(default=50, ge=1)):
+    mongo = MongoRepository(db_state["mongo"])
+
+    try:
+        if await mongo.find_user_profile(user_id) is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        return await mongo.find_feed_posts([user_id], limit=limit)
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
