@@ -60,6 +60,30 @@ class MongoRepository:
             {"password_hash": 0},  # profil complet, sauf le hash
         )
 
+    async def find_users_by_ids(self, user_ids: list[str]):
+        if not user_ids:
+            return []
+
+        cursor = self.users.find(
+            {"_id": {"$in": user_ids}},
+            {"password_hash": 0},
+        )
+        return await cursor.to_list(length=len(user_ids))
+
+    async def find_feed_posts(self, author_ids: list[str], limit: int = 50):
+        if not author_ids:
+            return []
+
+        cursor = (
+            self.posts.find({"author_id": {"$in": author_ids}})
+            .sort("created_at", -1)
+            .limit(limit)
+        )
+        posts = await cursor.to_list(length=limit)
+        for post in posts:
+            post["likes_count"] = len(post.get("likes", []))
+        return posts
+
     async def find_post(self, post_id: str):
         post = await self.posts.find_one({"_id": post_id})
         if post is None:

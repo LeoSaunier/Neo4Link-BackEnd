@@ -118,3 +118,24 @@ class Neo4jRepository:
         async with self.driver.session() as session:
             result = await session.run(query, user_id=user_id)
             return [record async for record in result]
+
+    async def get_feed_graph(self, user_id: str):
+        """Récupère les utilisateurs suivis (niveau 1) et leurs suggestions (niveau 2)."""
+        query = """
+        MATCH (user:User {id: $user_id})
+        OPTIONAL MATCH (user)-[:FOLLOWS]->(following:User)
+        WITH user, collect(DISTINCT following.id) AS following_ids
+        OPTIONAL MATCH (user)-[:FOLLOWS]->(:User)-[:FOLLOWS]->(suggested:User)
+        WHERE NOT (user)-[:FOLLOWS]->(suggested) AND user.id <> suggested.id
+        RETURN following_ids,
+               collect(DISTINCT suggested.id) AS suggested_ids
+        """
+        async with self.driver.session() as session:
+            result = await session.run(query, user_id=user_id)
+            record = await result.single()
+            if record is None:
+                return {"following_ids": [], "suggested_ids": []}
+            return {
+                "following_ids": record["following_ids"] or [],
+                "suggested_ids": record["suggested_ids"][:5] if record["suggested_ids"] else [],
+            }

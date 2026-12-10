@@ -192,3 +192,40 @@ async def get_suggested_users(user_id: str):
         )
 
     return {"user_id": user_id, "suggestions": suggestions}
+
+
+@router.get("/{user_id}/feed", status_code=200)
+async def get_user_feed(user_id: str):
+    mongo = MongoRepository(db_state["mongo"])
+    neo4j = Neo4jRepository(db_state["neo4j"])
+
+    try:
+        user = await mongo.find_user_profile(user_id)
+        if user is None:
+            raise HTTPException(status_code=404, detail="Utilisateur introuvable")
+
+        graph = await neo4j.get_feed_graph(user_id)
+        following_ids = graph["following_ids"]
+        suggested_ids = graph["suggested_ids"]
+
+        feed = await mongo.find_feed_posts(following_ids)
+        friend_suggestions = await mongo.find_users_by_ids(suggested_ids)
+
+    except HTTPException:
+        raise
+    except PyMongoError:
+        raise HTTPException(
+            status_code=503,
+            detail="Service temporairement indisponible",
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erreur interne du serveur: {str(e)}",
+        )
+
+    return {
+        "user_id": user_id,
+        "feed": feed,
+        "friend_suggestions": friend_suggestions,
+    }
