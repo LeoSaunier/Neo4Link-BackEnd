@@ -84,7 +84,7 @@ class MongoRepository:
 
         query = {"author_id": {"$in": author_ids}}
         if tag:
-            query["tags"] = {"$regex": f"^{re.escape(tag)}$", "$options": "i"}
+            query["tags"] = {"$regex": re.escape(tag), "$options": "i"}
 
         cursor = (
             self.posts.find(query)
