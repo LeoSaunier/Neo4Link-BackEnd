@@ -184,6 +184,10 @@ async def add_comment(post_id: str, body: CommentCreate):
     comment = {
         "comment_id": f"c_{uuid.uuid4().hex[:8]}",
         "user_id": body.user_id,
+        "author_snapshot": {
+            "username": user.get("username"),
+            "full_name": user.get("profile", {}).get("full_name"),
+        },
         "text": body.text,
         "created_at": datetime.now(timezone.utc),
     }

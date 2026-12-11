@@ -62,9 +62,10 @@ async def follow_user(user_id: str, target_id: str):
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Créer la relation de suivi dans Neo4J
-        await neo4j.create_follow_relationship(user_id, target_id)
-        await mongo.follower_count_modification(target_id, 1)
-        await mongo.following_count_modification(user_id, 1)
+        created = await neo4j.create_follow_relationship(user_id, target_id)
+        if created:
+            await mongo.follower_count_modification(target_id, 1)
+            await mongo.following_count_modification(user_id, 1)
 
     except HTTPException:
         raise
@@ -95,9 +96,10 @@ async def unfollow_user(user_id: str, target_id: str):
             raise HTTPException(status_code=404, detail="Utilisateur introuvable")
 
         # Supprimer la relation de suivi dans Neo4J
-        await neo4j.delete_follow_relationship(user_id, target_id)
-        await mongo.follower_count_modification(target_id, -1)
-        await mongo.following_count_modification(user_id, -1)
+        deleted = await neo4j.delete_follow_relationship(user_id, target_id)
+        if deleted:
+            await mongo.follower_count_modification(target_id, -1)
+            await mongo.following_count_modification(user_id, -1)
 
     except HTTPException:
         raise
