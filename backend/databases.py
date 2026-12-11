@@ -29,7 +29,7 @@ def hash_password(plain_password: str) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    mongo_client = AsyncMongoClient(MONGO_URI)
+    mongo_client = AsyncMongoClient(MONGO_URI, tz_aware=True)
     neo4j_driver = AsyncGraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
     try:
         await mongo_client.admin.command("ping")
