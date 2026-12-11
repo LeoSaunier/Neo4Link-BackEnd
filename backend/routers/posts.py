@@ -90,7 +90,7 @@ async def create_post(
                 "username": author.get("username"),
                 "full_name": author.get("profile").get("full_name"),
             },
-            "content": text,
+            "content": {"text": text},
             "media": media,
             "tags": tags,
             "likes": [],

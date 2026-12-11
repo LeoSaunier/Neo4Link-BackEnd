@@ -127,8 +127,7 @@ async def get_followers(user_id: str):
 
         # Récupérer les followers depuis Neo4J
         follower_records = await neo4j.get_followers(user_id)
-        follower_ids = [record["follower_id"] for record in follower_records]
-        followers = await mongo.find_users_by_ids(follower_ids)
+        followers = [dict(record) for record in follower_records]
 
     except HTTPException:
         raise
@@ -158,9 +157,7 @@ async def get_following(user_id: str):
 
         # Récupérer les utilisateurs suivis depuis Neo4J
         following_records = await neo4j.get_following(user_id)
-        following_ids = [record["following_id"] for record in following_records]
-        following = await mongo.find_users_by_ids(following_ids)
-        print(f"Following for user {user_id}: {following}")
+        following = [dict(record) for record in following_records]
 
     except HTTPException:
         raise
@@ -190,9 +187,7 @@ async def get_suggested_users(user_id: str):
 
         # Récupérer les suggestions d'utilisateurs depuis Neo4J (max 5)
         suggestion_records = await neo4j.get_suggested_users(user_id)
-        suggestion_ids = [record["suggested_id"] for record in suggestion_records]
-        suggestions = await mongo.find_users_by_ids(suggestion_ids)
-        print(f"Suggestions pour l'utilisateur {user_id}: {suggestions}")
+        suggestions = [dict(record) for record in suggestion_records]
 
     except HTTPException:
         raise
@@ -226,7 +221,6 @@ async def get_user_feed(
 
         graph = await neo4j.get_feed_graph(user_id)
         following_ids = graph["following_ids"]
-        suggested_ids = graph["suggested_ids"]
 
         tag_filter = tag.strip().lstrip("#").strip() if tag else None
         feed = await mongo.find_feed_posts(
@@ -234,7 +228,6 @@ async def get_user_feed(
             limit=limit,
             tag=tag_filter or None,
         )
-        friend_suggestions = await mongo.find_users_by_ids(suggested_ids)
 
     except HTTPException:
         raise
@@ -249,11 +242,7 @@ async def get_user_feed(
             detail=f"Erreur interne du serveur: {str(e)}",
         )
 
-    return {
-        "user_id": user_id,
-        "feed": feed,
-        "friend_suggestions": friend_suggestions,
-    }
+    return feed
 
 
 @router.get("/{user_id}/posts", status_code=200)

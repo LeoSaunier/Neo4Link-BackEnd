@@ -92,14 +92,18 @@ class MongoRepository:
             .limit(limit)
         )
         posts = await cursor.to_list(length=limit)
-        for post in posts:
-            post["likes_count"] = len(post.get("likes", []))
-        return posts
+        return [self._normalize_post(post) for post in posts]
 
     async def find_post(self, post_id: str):
         post = await self.posts.find_one({"_id": post_id})
         if post is None:
             return None
+        return self._normalize_post(post)
+
+    @staticmethod
+    def _normalize_post(post: dict):
+        if isinstance(post.get("content"), str):
+            post["content"] = {"text": post["content"]}
         post["likes_count"] = len(post.get("likes", []))
         return post
 
