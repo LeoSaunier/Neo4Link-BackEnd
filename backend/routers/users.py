@@ -223,12 +223,14 @@ async def get_user_feed(
 
         graph = await neo4j.get_feed_graph(user_id)
         following_ids = graph["following_ids"]
+        suggested_ids = graph["suggested_ids"]
 
         tag_filter = tag.strip().lstrip("#").strip() if tag else None
         feed = await mongo.find_feed_posts(
             following_ids,
             limit=limit,
             tag=tag_filter or None,
+            discovery_author_ids=suggested_ids,
         )
 
     except HTTPException:

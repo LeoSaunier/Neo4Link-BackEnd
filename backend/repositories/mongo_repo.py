@@ -78,20 +78,57 @@ class MongoRepository:
         author_ids: list[str],
         limit: int = 50,
         tag: str | None = None,
+        discovery_author_ids: list[str] | None = None,
     ):
-        if not author_ids:
+        discovery_author_ids = discovery_author_ids or []
+        if not author_ids and not discovery_author_ids:
             return []
 
-        query = {"author_id": {"$in": author_ids}}
         if tag:
-            query["tags"] = {"$regex": re.escape(tag), "$options": "i"}
+            tag_query = {"$regex": re.escape(tag), "$options": "i"}
+        else:
+            tag_query = None
 
-        cursor = (
-            self.posts.find(query)
-            .sort("created_at", -1)
-            .limit(limit)
-        )
-        posts = await cursor.to_list(length=limit)
+        async def fetch(author_ids_to_fetch: list[str], fetch_limit: int):
+            if not author_ids_to_fetch or fetch_limit <= 0:
+                return []
+            query = {"author_id": {"$in": author_ids_to_fetch}}
+            if tag_query:
+                query["tags"] = tag_query
+            cursor = self.posts.find(query).sort("created_at", -1).limit(fetch_limit)
+            return await cursor.to_list(length=fetch_limit)
+
+        if author_ids:
+            discovery_limit = max(1, round(limit * 0.2)) if discovery_author_ids else 0
+            discovery_limit = min(discovery_limit, limit)
+            followed_limit = limit - discovery_limit
+            followed_posts = await fetch(author_ids, followed_limit)
+            discovery_posts = await fetch(discovery_author_ids, discovery_limit)
+        else:
+            discovery_posts = await fetch(discovery_author_ids, limit)
+            followed_posts = []
+
+        posts_by_id = {}
+        for post in followed_posts + discovery_posts:
+            posts_by_id[post["_id"]] = post
+
+        def created_at_sort(post):
+            value = post.get("created_at")
+            if isinstance(value, datetime):
+                if value.tzinfo is None:
+                    value = value.replace(tzinfo=timezone.utc)
+                return value.timestamp()
+            if isinstance(value, str):
+                try:
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=timezone.utc)
+                    return parsed.timestamp()
+                except ValueError:
+                    return 0
+            return 0
+
+        posts = sorted(posts_by_id.values(), key=created_at_sort, reverse=True)[:limit]
         return [self._normalize_post(post) for post in posts]
 
     async def find_post(self, post_id: str):

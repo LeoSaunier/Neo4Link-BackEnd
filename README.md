@@ -35,7 +35,7 @@ Le projet est destiné à l'apprentissage des architectures utilisant plusieurs 
 - Publication de texte, de tags et de fichiers image ou vidéo.
 - Mention J'aime avec activation/désactivation.
 - Ajout de commentaires contenant une copie du nom de leur auteur.
-- Fil d'actualité limité aux utilisateurs suivis.
+- Fil d'actualité composé principalement des utilisateurs suivis, avec environ 20 % de posts issus de suggestions de niveau 2.
 - Filtrage du fil d'actualité par tag, avec recherche partielle insensible à la casse.
 - Visualisation des relations sous forme de graphe JSON.
 
